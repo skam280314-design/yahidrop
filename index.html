@@ -1181,36 +1181,50 @@ $('bannerFileInput').addEventListener('change', (e) => {
   e.target.value = '';
 });
 
-// МУЗЫКА
-const DB_NAME = 'YahiMusicDB', STORE_NAME = 'tracks';
+// ============================================================
+// МУЗЫКА (ПАПКА music/ + ЗАГРУЗКА С УСТРОЙСТВА + IndexedDB)
+// ============================================================
+const DB_NAME = 'YahiMusicDB';
+const STORE_NAME = 'tracks';
+
 function openMusicDB() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = ev => { if (!ev.target.result.objectStoreNames.contains(STORE_NAME)) ev.target.result.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true }); };
+    req.onupgradeneeded = ev => {
+      const db = ev.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+      }
+    };
     req.onsuccess = ev => resolve(ev.target.result);
     req.onerror = ev => reject(ev.target.error);
   });
 }
+
 async function getAllSavedTracks() {
   try {
     const db = await openMusicDB();
-    return new Promise((resolve) => {
+    return new Promise(resolve => {
       const req = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAll();
       req.onsuccess = () => resolve(req.result || []);
       req.onerror = () => resolve([]);
     });
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
+
 async function saveTrackToDB(name, blob) {
   const db = await openMusicDB();
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const req = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).add({ name, blob });
     req.onsuccess = () => resolve(req.result);
   });
 }
+
 async function deleteTrackFromDB(id) {
   const db = await openMusicDB();
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const req = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).delete(id);
     req.onsuccess = () => resolve();
   });
@@ -1218,77 +1232,110 @@ async function deleteTrackFromDB(id) {
 
 const audio = new Audio();
 audio.volume = parseFloat(localStorage.getItem('yahi-vol') || '0.65');
-$('volumeSlider').value = audio.volume;
-let playlist = [], currentTrackIndex = -1, isPlaying = false;
+if ($('volumeSlider'))$('volumeSlider').value = audio.volume;
+
+let playlist = [];
+let currentTrackIndex = -1;
+let isPlaying = false;
 
 function updateMusicUI() {
-  $('musicBtn').textContent = isPlaying ? '🎵' : '🔇';
-  $('musicBtn').classList.toggle('active', isPlaying);
-  $('playerPlayPause').textContent = isPlaying ? '⏸ Пауза' : '▶ Играть';
-  $('discIcon').classList.toggle('spinning', isPlaying);
-  const badge = $('musicBadge');
-  badge.style.display = playlist.length > 0 ? 'block' : 'none';
-  badge.textContent = playlist.length;
-  $('tracksCount').textContent = playlist.length;
-
-  if (currentTrackIndex >= 0 && playlist[currentTrackIndex]) {
-    $('nowTrackTitle').textContent = playlist[currentTrackIndex].name;
-    $('nowTrackSub').textContent = isPlaying ? 'Сейчас играет' : 'На паузе';
-  } else {
-    $('nowTrackTitle').textContent = playlist.length ? 'Выбери трек' : 'Нет треков';
-    $('nowTrackSub').textContent = playlist.length ? `Треков: ${playlist.length}` : 'Загрузи аудиофайлы ниже';
+  if ($('musicBtn')) {$('musicBtn').textContent = isPlaying ? '🎵' : '🔇';
+    $('musicBtn').classList.toggle('active', isPlaying);
   }
-  const list = $('trackList'), empty = $('musicEmpty');
+  if ($('playerPlayPause'))$('playerPlayPause').textContent = isPlaying ? '⏸ Пауза' : '▶ Играть';
+  if ($('discIcon'))$('discIcon').classList.toggle('spinning', isPlaying);
+
+  const badge = $('musicBadge');
+  if (badge) {
+    badge.style.display = playlist.length > 0 ? 'block' : 'none';
+    badge.textContent = playlist.length;
+  }
+  if ($('tracksCount'))$('tracksCount').textContent = playlist.length;
+
+  if ($('nowTrackTitle') &&$('nowTrackSub')) {
+    if (currentTrackIndex >= 0 && playlist[currentTrackIndex]) {
+      $('nowTrackTitle').textContent = playlist[currentTrackIndex].name;
+      $('nowTrackSub').textContent = isPlaying ? 'Сейчас играет' : 'На паузе';
+    } else {
+      $('nowTrackTitle').textContent = playlist.length ? 'Выбери трек из списка' : 'Нет треков';
+      $('nowTrackSub').textContent = playlist.length ? `Доступно треков: ${playlist.length}` : 'Добавь файлы в папку music/ или загрузи';
+    }
+  }
+
+  const list = $('trackList');
+  const empty = $('musicEmpty');
+  if (!list) return;
   list.innerHTML = '';
-  if (!playlist.length) { empty.style.display = 'block'; return; }
-  empty.style.display = 'none';
+
+  if (!playlist.length) {
+    if (empty) empty.style.display = 'block';
+    return;
+  }
+  if (empty) empty.style.display = 'none';
+
   playlist.forEach((tr, idx) => {
     const row = document.createElement('div');
     row.className = 'track-row glass-box' + (idx === currentTrackIndex ? ' active' : '');
-    row.innerHTML = `<div class="t-num">${idx === currentTrackIndex && isPlaying ? '▶' : idx + 1}</div><div class="t-name">${escapeHtml(tr.name)}</div><button class="t-del" type="button">✕</button>`;
-    row.addEventListener('click', (e) => { if (!e.target.closest('.t-del')) playTrack(idx); });
-    row.querySelector('.t-del').addEventListener('click', async (e) => {
-      e.stopPropagation();
-      if (tr.id) await deleteTrackFromDB(tr.id);
-      playlist.splice(idx, 1);
-      if (idx === currentTrackIndex) { audio.pause(); isPlaying = false; currentTrackIndex = -1; }
-      updateMusicUI();
+    row.innerHTML = `
+      <div class="t-num">${idx === currentTrackIndex && isPlaying ? '▶' : idx + 1}</div>
+      <div class="t-name">${escapeHtml(tr.name)}</div>
+      ${tr.isLocal ? `<button class="t-del" type="button">✕</button>` : ''}
+    `;
+    row.addEventListener('click', e => {
+      if (!e.target.closest('.t-del')) playTrack(idx);
     });
+    const delBtn = row.querySelector('.t-del');
+    if (delBtn) {
+      delBtn.addEventListener('click', async e => {
+        e.stopPropagation();
+        if (tr.id) await deleteTrackFromDB(tr.id);
+        playlist.splice(idx, 1);
+        if (idx === currentTrackIndex) {
+          audio.pause();
+          isPlaying = false;
+          currentTrackIndex = -1;
+        } else if (idx < currentTrackIndex) {
+          currentTrackIndex--;
+        }
+        updateMusicUI();
+      });
+    }
     list.appendChild(row);
   });
 }
 
 function playTrack(idx) {
-  if (!playlist.length) { openPanel('panelMusic', 'navMusic'); return; }
-  currentTrackIndex = idx % playlist.length;
-  audio.src = playlist[currentTrackIndex].url;
-  audio.play().then(() => { isPlaying = true; updateMusicUI(); }).catch(() => {});
-}
-function togglePlayPause() {
-  if (!playlist.length) { openPanel('panelMusic', 'navMusic'); return; }
-  if (isPlaying) { audio.pause(); isPlaying = false; updateMusicUI(); }
-  else if (currentTrackIndex === -1) playTrack(0);
-  else audio.play().then(() => { isPlaying = true; updateMusicUI(); });
-}
-audio.addEventListener('ended', () => playTrack(currentTrackIndex + 1));
-$('musicBtn').addEventListener('click', togglePlayPause);
-$('playerPlayPause').addEventListener('click', togglePlayPause);
-$('playerNext').addEventListener('click', () => playTrack(currentTrackIndex + 1));
-$('volumeSlider').addEventListener('input', (e) => { audio.volume = parseFloat(e.target.value); localStorage.setItem('yahi-vol', audio.volume); });
-$('uploadMusicBtn').addEventListener('click', () => $('musicFileInput').click());
-$('musicFileInput').addEventListener('change', async (e) => {
-  for (const file of Array.from(e.target.files || [])) {
-    const cleanName = file.name.replace(/\.[^/.]+$/, '');
-    const id = await saveTrackToDB(cleanName, file);
-    playlist.push({ id, name: cleanName, url: URL.createObjectURL(file) });
+  if (!playlist.length) {
+    openPanel('panelMusic', 'navMusic');
+    return;
   }
-  e.target.value = '';
-  updateMusicUI();
-});
-(async () => {
-  for (const item of await getAllSavedTracks()) playlist.push({ id: item.id, name: item.name, url: URL.createObjectURL(item.blob) });
-  updateMusicUI();
-})();
+  currentTrackIndex = ((idx % playlist.length) + playlist.length) % playlist.length;
+  audio.src = playlist[currentTrackIndex].url;
+  audio.play()
+    .then(() => { isPlaying = true; updateMusicUI(); })
+    .catch(() => { isPlaying = false; updateMusicUI(); });
+}
+
+function togglePlayPause() {
+  if (!playlist.length) {
+    openPanel('panelMusic', 'navMusic');
+    return;
+  }
+  if (isPlaying) {
+    audio.pause();
+    isPlaying = false;
+    updateMusicUI();
+  } else if (currentTrackIndex === -1) {
+    playTrack(0);
+  } else {
+    audio.play().then(() => { isPlaying = true; updateMusicUI(); }).catch(() => {});
+  }
+}
+
+audio.addEventListener('ended', () => playTrack(currentTrackIndex + 1));
+if ($('musicBtn'))$('musicBtn').addEventListener('click', togglePlayPause);
+if ($('playerPlayPause'))$('playerPlayPause').addEventListener('click', togglePlayPause);
+if ($('playerNext'))$('playerNext').addEventListener('click', () =>
 
 // ТЕМЫ
 function applyTheme(themeName) {
