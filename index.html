@@ -14,8 +14,8 @@
   :root {
     --bg: #07080c;
     --glass: rgba(24, 26, 36, 0.52);
-    --glass-strong: rgba(20, 22, 32, 0.76);
-    --glass-sheet: rgba(16, 18, 26, 0.92);
+    --glass-strong: rgba(20, 22, 32, 0.78);
+    --glass-sheet: rgba(16, 18, 26, 0.94);
     --glass-card: rgba(255, 255, 255, 0.07);
     --border-glass: rgba(255, 255, 255, 0.18);
     --border-top: rgba(255, 255, 255, 0.42);
@@ -332,7 +332,6 @@
 
   .glass-box { background: linear-gradient(145deg, rgba(255,255,255,0.1), var(--glass-card)); border: 1px solid var(--border-glass); border-radius: 20px; }
 
-  /* ИГРА МИСТИК: СЛЕВА 1 ЮЗ, СПРАВА 2 ЮЗА + КОЛЕСО */
   .upgrade-arena { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 14px; }
   .upg-col-right { display: flex; flex-direction: column; gap: 6px; }
   .upg-slot { padding: 10px 8px; text-align: center; border-radius: 16px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; border: 1px solid var(--border-glass); background: rgba(0,0,0,0.35); cursor: pointer; }
@@ -380,6 +379,7 @@
 
   .stars-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .star-pack { padding: 14px 12px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .star-pack:active { transform: scale(0.95); }
   .star-pack .sp-amount { font-family: 'Unbounded', sans-serif; font-size: 16px; font-weight: 800; color: var(--gold); }
   .star-pack .sp-bonus { font-size: 10.5px; font-weight: 600; color: var(--green); min-height: 14px; }
   .star-pack .sp-buy { margin-top: 2px; width: 100%; padding: 8px; border-radius: 12px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-family: 'Unbounded', sans-serif; font-size: 11px; font-weight: 700; border: 1px solid rgba(255,255,255,0.55); cursor: pointer; }
@@ -492,7 +492,7 @@
   .track-row .t-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .track-row .t-del { padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(255,77,141,0.4); background: rgba(255,77,141,0.14); color: var(--pink); font-size: 11px; cursor: pointer; }
 
-  .toast { position: fixed; bottom: 100px; left: 50%; transform: translate(-50%, 20px); background: var(--glass-sheet); border: 1px solid var(--border-top); color: var(--txt); padding: 12px 20px; border-radius: 18px; font-weight: 600; font-size: 13px; z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; text-align: center; max-width: 90%; }
+  .toast { position: fixed; bottom: 100px; left: 50%; transform: translate(-50%, 20px); background: var(--glass-sheet); border: 1px solid var(--border-top); color: var(--txt); padding: 12px 20px; border-radius: 18px; font-weight: 600; font-size: 13px; z-index: 120; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; text-align: center; max-width: 90%; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .toast.success { border-color: var(--green); color: var(--green); }
   .toast.error { border-color: var(--pink); color: var(--pink); }
@@ -655,7 +655,7 @@
       </div>
 
       <div style="font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 12px;">
-        Нажми на один из 2 юзернеймов справа и крути колесо. При проигрыше левый юз сгорает.
+        Выбери один из 2 юзернеймов справа и крути колесо. При проигрыше левый юз сгорает.
       </div>
 
       <button class="roll-btn" id="spinUpgradeBtn" type="button" style="padding: 14px; font-size: 12.5px;">
@@ -681,7 +681,7 @@
     </div>
 
     <div class="tg-note glass-box">
-      После нажатия откроется чат с ботом, где можно оплатить выбранное число звёзд через Telegram Stars.
+      После нажатия откроется чат с ботом <b>@YahiDrop_bot</b>, где можно оплатить выбранное число звёзд через Telegram Stars.
     </div>
   </div>
 </div>
@@ -884,26 +884,33 @@ const $ = id => document.getElementById(id);
 const SPIN_COST = 25;
 const UPGRADE_SPIN_COST = 50;
 
-// УКАЖИ ЮЗЕРНЕЙМ СВОЕГО БОТА БЕЗ @
+// Юзернейм бота без @
 const BOT_USERNAME = 'YahiDrop_bot';
 
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) {
-  tg.ready();
-  tg.expand();
+  try {
+    tg.ready();
+    tg.expand();
+  } catch (_) {}
 }
 
 let toastTimer;
 function toast(text, kind = '') {
   const t = $('toast');
+  if (!t) return;
   t.textContent = text;
   t.className = 'toast show ' + kind;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => {
+    t.className = 'toast';
+  }, 2600);
 }
 
 function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  return String(str).replace(/[&<>"']/g, m => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
 }
 
 const AVATAR_CANDIDATES = ['avatar.png','avatar.jpg','avatar.jpeg','avatar.webp','avatar.PNG','avatar.JPG'];
@@ -923,7 +930,10 @@ function checkImageExists(src) {
 (async () => {
   let foundAvatar = null;
   for (const name of AVATAR_CANDIDATES) {
-    if (await checkImageExists(name)) { foundAvatar = name; break; }
+    if (await checkImageExists(name)) {
+      foundAvatar = name;
+      break;
+    }
   }
   document.querySelectorAll('.owner-avatar-img').forEach(img => {
     img.src = foundAvatar || FALLBACK_SVG;
@@ -953,31 +963,42 @@ function loadTelegramUserProfile() {
   }
 }
 
+function safeJsonParse(raw, fallback) {
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
 const state = {
-  balance: parseInt(localStorage.getItem('yahi-balance') || '1000'),
-  inventory: JSON.parse(localStorage.getItem('yahi-inventory') || '[]'),
-  minLength: parseInt(localStorage.getItem('yahi-minlen') || '8'),
-  totalDrops: parseInt(localStorage.getItem('yahi-total') || '0'),
+  balance: parseInt(localStorage.getItem('yahi-balance') || '1000', 10) || 0,
+  inventory: safeJsonParse(localStorage.getItem('yahi-inventory'), []),
+  minLength: parseInt(localStorage.getItem('yahi-minlen') || '8', 10) || 8,
+  totalDrops: parseInt(localStorage.getItem('yahi-total') || '0', 10) || 0,
   theme: localStorage.getItem('yahi-theme') || 'theme-default',
-  ownedBanners: JSON.parse(localStorage.getItem('yahi-owned-banners') || '["default"]'),
+  ownedBanners: safeJsonParse(localStorage.getItem('yahi-owned-banners'), ['default']),
   activeBanner: localStorage.getItem('yahi-active-banner') || 'default',
-  processedTx: JSON.parse(localStorage.getItem('yahi-processed-tx') || '[]')
+  processedTx: safeJsonParse(localStorage.getItem('yahi-processed-tx'), [])
 };
 
 function persist() {
-  localStorage.setItem('yahi-balance', state.balance);
-  localStorage.setItem('yahi-inventory', JSON.stringify(state.inventory));
-  localStorage.setItem('yahi-minlen', state.minLength);
-  localStorage.setItem('yahi-total', state.totalDrops);
-  localStorage.setItem('yahi-theme', state.theme);
-  localStorage.setItem('yahi-owned-banners', JSON.stringify(state.ownedBanners));
-  localStorage.setItem('yahi-active-banner', state.activeBanner);
-  localStorage.setItem('yahi-processed-tx', JSON.stringify(state.processedTx));
+  try {
+    localStorage.setItem('yahi-balance', String(state.balance));
+    localStorage.setItem('yahi-inventory', JSON.stringify(state.inventory));
+    localStorage.setItem('yahi-minlen', String(state.minLength));
+    localStorage.setItem('yahi-total', String(state.totalDrops));
+    localStorage.setItem('yahi-theme', state.theme);
+    localStorage.setItem('yahi-owned-banners', JSON.stringify(state.ownedBanners));
+    localStorage.setItem('yahi-active-banner', state.activeBanner);
+    localStorage.setItem('yahi-processed-tx', JSON.stringify(state.processedTx));
+  } catch (_) {}
 }
 
 (function checkPaidRedirect() {
   const params = new URLSearchParams(window.location.search);
-  const paidAmount = parseInt(params.get('paid') || '0');
+  const paidAmount = parseInt(params.get('paid') || '0', 10);
   const txId = params.get('tx');
   if (paidAmount > 0 && txId && !state.processedTx.includes(txId)) {
     state.processedTx.push(txId);
@@ -988,11 +1009,11 @@ function persist() {
   }
 })();
 
-const fmt = n => n.toLocaleString('ru-RU') + ' ⭐';
+const fmt = n => Number(n || 0).toLocaleString('ru-RU') + ' ⭐';
 
 function updateStatsUI() {
-  $('balanceVal').textContent = state.balance.toLocaleString('ru-RU');
-  $('total').textContent = state.totalDrops.toLocaleString('ru-RU');
+  $('balanceVal').textContent = Number(state.balance || 0).toLocaleString('ru-RU');
+  $('total').textContent = Number(state.totalDrops || 0).toLocaleString('ru-RU');
   $('minLenVal').textContent = state.minLength;
   $('profBalance').textContent = fmt(state.balance);
   $('profDrops').textContent = state.totalDrops;
@@ -1014,7 +1035,7 @@ function openPanel(panelId, navId) {
   closeAllPanels();
   const panel = $(panelId);
   if (panel) panel.classList.add('open');
-  $('backdrop').classList.add('open');
+  if ($('backdrop')) $('backdrop').classList.add('open');
   if (navId && $(navId)) $(navId).classList.add('active');
 
   if (panelId === 'panelGames') initUpgradeGame();
@@ -1027,9 +1048,15 @@ function openPanel(panelId, navId) {
 }
 
 function closeAllPanels() {
-  panels.forEach(id => { if ($(id)) $(id).classList.remove('open'); });
-  navButtons.forEach(id => { if ($(id)) $(id).classList.remove('active'); });
-  $('backdrop').classList.remove('open');
+  panels.forEach(id => {
+    const el = $(id);
+    if (el) el.classList.remove('open');
+  });
+  navButtons.forEach(id => {
+    const el = $(id);
+    if (el) el.classList.remove('active');
+  });
+  if ($('backdrop')) $('backdrop').classList.remove('open');
 }
 
 $('navGames').addEventListener('click', () => openPanel('panelGames', 'navGames'));
@@ -1068,19 +1095,26 @@ function renderStarPacks() {
 }
 
 $('customStarsBtn').addEventListener('click', () => {
-  const val = parseInt($('customStarsInput').value || '0');
-  if (!val || val < 1) { toast('Введи количество звёзд', 'error'); return; }
+  const val = parseInt($('customStarsInput').value || '0', 10);
+  if (!val || val < 1) {
+    toast('Введи количество звёзд', 'error');
+    return;
+  }
   redirectToBotPayment(val);
 });
 
 function redirectToBotPayment(starsAmount) {
-  if (!BOT_USERNAME || BOT_USERNAME === 'YahiDrop_bot') {
+  const cleanBot = String(BOT_USERNAME || '').replace(/^@/, '').trim();
+  if (!cleanBot || cleanBot === 'ТВОЙ_БОТ_БЕЗ_СОБАЧКИ') {
     toast('Укажи BOT_USERNAME в коде сайта!', 'error');
     return;
   }
-  const url = `https://t.me/${BOT_USERNAME}?start=pay_${starsAmount}`;
-  if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
-  else window.open(url, '_blank');
+  const url = `https://t.me/${cleanBot}?start=pay_${starsAmount}`;
+  if (tg && typeof tg.openTelegramLink === 'function') {
+    tg.openTelegramLink(url);
+  } else {
+    window.open(url, '_blank', 'noopener');
+  }
 }
 
 // БАННЕРЫ
@@ -1095,16 +1129,24 @@ let bannersCatalog = [{ id: 'default', name: 'Liquid Aurora', url: '', price: 0,
     for (const folder of ['', 'banners/']) {
       for (const ext of exts) {
         const candidate = `${folder}${i}.${ext}`;
-        if (await checkImageExists(candidate)) { foundPath = candidate; break; }
+        if (await checkImageExists(candidate)) {
+          foundPath = candidate;
+          break;
+        }
       }
       if (foundPath) break;
     }
     if (foundPath) {
-      bannersCatalog.push({ id: `file_${i}`, name: `Баннер #${i}`, url: foundPath, price: BANNER_PRICES[foundIndex] || (foundIndex * 3000) });
+      bannersCatalog.push({
+        id: `file_${i}`,
+        name: `Баннер #${i}`,
+        url: foundPath,
+        price: BANNER_PRICES[foundIndex] || (foundIndex * 3000)
+      });
       foundIndex++;
     }
   }
-  const customBanners = JSON.parse(localStorage.getItem('yahi-custom-banners') || '[]');
+  const customBanners = safeJsonParse(localStorage.getItem('yahi-custom-banners'), []);
   customBanners.forEach(cb => bannersCatalog.push(cb));
   applyActiveBanner();
 })();
@@ -1129,7 +1171,9 @@ function renderBanners() {
     const isEquipped = state.activeBanner === banner.id;
     const card = document.createElement('div');
     card.className = 'banner-card glass-box' + (isEquipped ? ' equipped' : '');
-    const previewStyle = banner.url ? `background-image: url('${banner.url}')` : `background: radial-gradient(circle at 25% 25%, rgba(42,171,238,0.45), transparent 60%), #111522`;
+    const previewStyle = banner.url
+      ? `background-image: url('${banner.url}')`
+      : `background: radial-gradient(circle at 25% 25%, rgba(42,171,238,0.45), transparent 60%), #111522`;
     card.innerHTML = `
       <div class="banner-preview" style="${previewStyle}">
         <span class="banner-tag">${isEquipped ? 'Активен' : (isOwned ? 'Куплен' : fmt(banner.price))}</span>
@@ -1145,14 +1189,22 @@ function renderBanners() {
       if (isEquipped) return;
       if (isOwned) {
         state.activeBanner = banner.id;
-        persist(); applyActiveBanner(); renderBanners();
+        persist();
+        applyActiveBanner();
+        renderBanners();
         toast(`Установлен «${banner.name}»`, 'success');
       } else {
-        if (state.balance < banner.price) { toast('Не хватает звёзд', 'error'); return; }
+        if (state.balance < banner.price) {
+          toast('Не хватает звёзд', 'error');
+          return;
+        }
         state.balance -= banner.price;
         state.ownedBanners.push(banner.id);
         state.activeBanner = banner.id;
-        persist(); updateStatsUI(); applyActiveBanner(); renderBanners();
+        persist();
+        updateStatsUI();
+        applyActiveBanner();
+        renderBanners();
         toast(`Куплен «${banner.name}»!`, 'success');
       }
     });
@@ -1161,18 +1213,20 @@ function renderBanners() {
 }
 
 $('uploadBannerBtn').addEventListener('click', () => $('bannerFileInput').click());
-$('bannerFileInput').addEventListener('change', (e) => {
+$('bannerFileInput').addEventListener('change', e => {
   const files = Array.from(e.target.files || []);
   if (!files.length) return;
-  const customBanners = JSON.parse(localStorage.getItem('yahi-custom-banners') || '[]');
-  files.forEach((file) => {
+  const customBanners = safeJsonParse(localStorage.getItem('yahi-custom-banners'), []);
+  files.forEach(file => {
     const reader = new FileReader();
     reader.onload = () => {
       const id = 'custom_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
       const newBanner = { id, name: file.name.replace(/\.[^/.]+$/, ''), url: reader.result, price: 1500 };
       bannersCatalog.push(newBanner);
       customBanners.push(newBanner);
-      localStorage.setItem('yahi-custom-banners', JSON.stringify(customBanners));
+      try {
+        localStorage.setItem('yahi-custom-banners', JSON.stringify(customBanners));
+      } catch (_) {}
       renderBanners();
       toast('Баннер добавлен', 'success');
     };
@@ -1181,14 +1235,16 @@ $('bannerFileInput').addEventListener('change', (e) => {
   e.target.value = '';
 });
 
-// ============================================================
 // МУЗЫКА (ПАПКА music/ + ЗАГРУЗКА С УСТРОЙСТВА + IndexedDB)
-// ============================================================
 const DB_NAME = 'YahiMusicDB';
 const STORE_NAME = 'tracks';
 
 function openMusicDB() {
   return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = ev => {
       const db = ev.target.result;
@@ -1209,56 +1265,65 @@ async function getAllSavedTracks() {
       req.onsuccess = () => resolve(req.result || []);
       req.onerror = () => resolve([]);
     });
-  } catch {
+  } catch (_) {
     return [];
   }
 }
 
 async function saveTrackToDB(name, blob) {
-  const db = await openMusicDB();
-  return new Promise(resolve => {
-    const req = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).add({ name, blob });
-    req.onsuccess = () => resolve(req.result);
-  });
+  try {
+    const db = await openMusicDB();
+    return new Promise(resolve => {
+      const req = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).add({ name, blob });
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    });
+  } catch (_) {
+    return null;
+  }
 }
 
 async function deleteTrackFromDB(id) {
-  const db = await openMusicDB();
-  return new Promise(resolve => {
-    const req = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).delete(id);
-    req.onsuccess = () => resolve();
-  });
+  try {
+    const db = await openMusicDB();
+    return new Promise(resolve => {
+      const req = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).delete(id);
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+    });
+  } catch (_) {}
 }
 
 const audio = new Audio();
 audio.volume = parseFloat(localStorage.getItem('yahi-vol') || '0.65');
-if ($('volumeSlider'))$('volumeSlider').value = audio.volume;
+if ($('volumeSlider')) $('volumeSlider').value = audio.volume;
 
 let playlist = [];
 let currentTrackIndex = -1;
 let isPlaying = false;
 
 function updateMusicUI() {
-  if ($('musicBtn')) {$('musicBtn').textContent = isPlaying ? '🎵' : '🔇';
+  if ($('musicBtn')) {
+    $('musicBtn').textContent = isPlaying ? '🎵' : '🔇';
     $('musicBtn').classList.toggle('active', isPlaying);
   }
-  if ($('playerPlayPause'))$('playerPlayPause').textContent = isPlaying ? '⏸ Пауза' : '▶ Играть';
-  if ($('discIcon'))$('discIcon').classList.toggle('spinning', isPlaying);
+  if ($('playerPlayPause')) $('playerPlayPause').textContent = isPlaying ? '⏸ Пауза' : '▶ Играть';
+  if ($('discIcon')) $('discIcon').classList.toggle('spinning', isPlaying);
 
   const badge = $('musicBadge');
   if (badge) {
     badge.style.display = playlist.length > 0 ? 'block' : 'none';
     badge.textContent = playlist.length;
   }
-  if ($('tracksCount'))$('tracksCount').textContent = playlist.length;
+  if ($('tracksCount')) $('tracksCount').textContent = playlist.length;
 
-  if ($('nowTrackTitle') &&$('nowTrackSub')) {
+  if ($('nowTrackTitle') && $('nowTrackSub')) {
     if (currentTrackIndex >= 0 && playlist[currentTrackIndex]) {
       $('nowTrackTitle').textContent = playlist[currentTrackIndex].name;
       $('nowTrackSub').textContent = isPlaying ? 'Сейчас играет' : 'На паузе';
     } else {
       $('nowTrackTitle').textContent = playlist.length ? 'Выбери трек из списка' : 'Нет треков';
-      $('nowTrackSub').textContent = playlist.length ? `Доступно треков: ${playlist.length}` : 'Добавь файлы в папку music/ или загрузи';
+      $('nowTrackSub').textContent = playlist.length ? `Треков: ${playlist.length}` : 'Положи файлы в папку music/ или загрузи';
     }
   }
 
@@ -1312,8 +1377,15 @@ function playTrack(idx) {
   currentTrackIndex = ((idx % playlist.length) + playlist.length) % playlist.length;
   audio.src = playlist[currentTrackIndex].url;
   audio.play()
-    .then(() => { isPlaying = true; updateMusicUI(); })
-    .catch(() => { isPlaying = false; updateMusicUI(); });
+    .then(() => {
+      isPlaying = true;
+      updateMusicUI();
+    })
+    .catch(() => {
+      isPlaying = false;
+      updateMusicUI();
+      toast('Не удалось запустить трек', 'error');
+    });
 }
 
 function togglePlayPause() {
@@ -1328,23 +1400,69 @@ function togglePlayPause() {
   } else if (currentTrackIndex === -1) {
     playTrack(0);
   } else {
-    audio.play().then(() => { isPlaying = true; updateMusicUI(); }).catch(() => {});
+    audio.play()
+      .then(() => {
+        isPlaying = true;
+        updateMusicUI();
+      })
+      .catch(() => {});
   }
 }
 
 audio.addEventListener('ended', () => playTrack(currentTrackIndex + 1));
-if ($('musicBtn'))$('musicBtn').addEventListener('click', togglePlayPause);
-if ($('playerPlayPause'))$('playerPlayPause').addEventListener('click', togglePlayPause);
-if ($('playerNext'))$('playerNext').addEventListener('click', () =>
+$('musicBtn').addEventListener('click', togglePlayPause);
+$('playerPlayPause').addEventListener('click', togglePlayPause);
+$('playerNext').addEventListener('click', () => playTrack(currentTrackIndex + 1));
+$('volumeSlider').addEventListener('input', e => {
+  audio.volume = parseFloat(e.target.value);
+  try { localStorage.setItem('yahi-vol', String(audio.volume)); } catch (_) {}
+});
+$('uploadMusicBtn').addEventListener('click', () => $('musicFileInput').click());
+$('musicFileInput').addEventListener('change', async e => {
+  for (const file of Array.from(e.target.files || [])) {
+    const cleanName = file.name.replace(/\.[^/.]+$/, '');
+    const id = await saveTrackToDB(cleanName, file);
+    playlist.push({ id, name: cleanName, url: URL.createObjectURL(file), isLocal: true });
+  }
+  e.target.value = '';
+  updateMusicUI();
+  toast('Музыка добавлена', 'success');
+});
+
+(async () => {
+  for (const item of await getAllSavedTracks()) {
+    playlist.push({ id: item.id, name: item.name, url: URL.createObjectURL(item.blob), isLocal: true });
+  }
+  for (let i = 1; i <= 15; i++) {
+    for (const ext of ['mp3', 'ogg', 'wav', 'm4a']) {
+      const path = `music/${i}.${ext}`;
+      const ok = await new Promise(resolve => {
+        const a = new Audio();
+        a.onloadedmetadata = () => resolve(true);
+        a.onerror = () => resolve(false);
+        a.src = path;
+      });
+      if (ok) {
+        playlist.push({ id: null, name: `Трек #${i}`, url: path, isLocal: false });
+        break;
+      }
+    }
+  }
+  updateMusicUI();
+})();
 
 // ТЕМЫ
 function applyTheme(themeName) {
   document.body.className = themeName;
   state.theme = themeName;
   persist();
-  document.querySelectorAll('.theme-opt').forEach(opt => opt.classList.toggle('active', opt.dataset.theme === themeName));
+  document.querySelectorAll('.theme-opt').forEach(opt => {
+    opt.classList.toggle('active', opt.dataset.theme === themeName);
+  });
 }
-document.querySelectorAll('.theme-opt').forEach(opt => opt.addEventListener('click', () => applyTheme(opt.dataset.theme)));
+document.querySelectorAll('.theme-opt').forEach(opt => {
+  opt.addEventListener('click', () => applyTheme(opt.dataset.theme));
+});
 applyTheme(state.theme);
 
 // УЛУЧШЕНИЯ ДЛИНЫ
@@ -1354,7 +1472,7 @@ const UPGRADES = [
   { targetLen: 5, cost: 4500, title: 'Мин. длина 5 символов', desc: 'Открывает Mythic-дропы' },
   { targetLen: 4, cost: 15000, title: 'Мин. длина 4 символа', desc: '4-буквенные ники' },
   { targetLen: 3, cost: 45000, title: 'Мин. длина 3 символа', desc: '3-буквенные теги' },
-  { targetLen: 2, cost: 120000, title: 'Мин. длина 2 символа', desc: '2-символьные теги' },
+  { targetLen: 2, cost: 120000, title: 'Мин. длина 2 символа', desc: '2-символьные теги' }
 ];
 
 function renderUpgrades() {
@@ -1376,8 +1494,11 @@ function renderUpgrades() {
     if (!owned && isNext) {
       card.querySelector('.upgrade-buy').addEventListener('click', () => {
         if (state.balance < upg.cost) return;
-        state.balance -= upg.cost; state.minLength = upg.targetLen;
-        persist(); updateStatsUI(); renderUpgrades();
+        state.balance -= upg.cost;
+        state.minLength = upg.targetLen;
+        persist();
+        updateStatsUI();
+        renderUpgrades();
         toast(`Мин. длина теперь ${upg.targetLen}`, 'success');
       });
     }
@@ -1527,9 +1648,9 @@ $('rollBtn').addEventListener('click', () => {
   }, 1230);
 });
 
-// ИГРА МИСТИК: СЛЕВА 1 ЮЗ, СПРАВА 2 ЮЗА, КОЛЕСО
+// ИГРА МИСТИК
 let selectedUpgIndex = 0;
-let selectedRightSlot = 0; // 0 или 1
+let selectedRightSlot = 0;
 let rightOptions = [];
 let isUpgrading = false;
 let wheelRotation = 0;
@@ -1672,7 +1793,10 @@ function renderInventory() {
   $('invCount').textContent = state.inventory.length;
   $('invSum').textContent = fmt(totalSum);
 
-  if (!state.inventory.length) { empty.style.display = 'block'; return; }
+  if (!state.inventory.length) {
+    empty.style.display = 'block';
+    return;
+  }
   empty.style.display = 'none';
 
   state.inventory.forEach((item, index) => {
@@ -1687,7 +1811,9 @@ function renderInventory() {
     row.querySelector('.sell-btn').addEventListener('click', () => {
       state.balance += item.price;
       state.inventory.splice(index, 1);
-      persist(); updateStatsUI(); renderInventory();
+      persist();
+      updateStatsUI();
+      renderInventory();
       toast(`Продано @${item.username} за ${fmt(item.price)}`, 'success');
     });
     list.appendChild(row);
@@ -1696,11 +1822,16 @@ function renderInventory() {
 
 $('invSellLow').addEventListener('click', () => {
   const lowItems = state.inventory.filter(i => i.tier === 'common');
-  if (!lowItems.length) { toast('Нет обычных юзернеймов', 'error'); return; }
+  if (!lowItems.length) {
+    toast('Нет обычных юзернеймов', 'error');
+    return;
+  }
   const sum = lowItems.reduce((a, b) => a + b.price, 0);
   state.inventory = state.inventory.filter(i => i.tier !== 'common');
   state.balance += sum;
-  persist(); updateStatsUI(); renderInventory();
+  persist();
+  updateStatsUI();
+  renderInventory();
   toast(`Продано ${lowItems.length} шт. за ${fmt(sum)}`, 'success');
 });
 
@@ -1709,14 +1840,18 @@ $('invSellAll').addEventListener('click', () => {
   const sum = state.inventory.reduce((a, b) => a + b.price, 0);
   state.inventory = [];
   state.balance += sum;
-  persist(); updateStatsUI(); renderInventory();
+  persist();
+  updateStatsUI();
+  renderInventory();
   toast(`Продано всё за ${fmt(sum)}`, 'success');
 });
 
 $('invClear').addEventListener('click', () => {
   if (!state.inventory.length) return;
   state.inventory = [];
-  persist(); updateStatsUI(); renderInventory();
+  persist();
+  updateStatsUI();
+  renderInventory();
   toast('Инвентарь очищен');
 });
 
@@ -1726,3 +1861,8 @@ renderFeed();
 </script>
 </body>
 </html>
+```[cite: 1, 2, 3, 4]
+
+### Что проверять после вставки
+* Убедись, что файлы в репозитории лежат в папке `music/` в корне (например, `music/1.mp3`, `music/2.mp3` и т.д.)[cite: 4].
+* После сохранения на GitHub подожди обновление GitHub Pages и открой страницу через `Ctrl + F5` (или в режиме инкогнито), чтобы браузер не взял старую закэшированную версию[cite: 3, 4].
